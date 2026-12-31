@@ -1,490 +1,365 @@
 
 import streamlit as st
 import pandas as pd
-import numpy as np
-import matplotlib.pyplot as plt
-import seaborn as sns
+import plotly.express as px
+import plotly.graph_objects as go
 
 # ----------------------------------
-# 1. PAGE CONFIGURATION
+# PAGE CONFIGURATION
 # ----------------------------------
 
 st.set_page_config(
-    page_title="Retail Sales EDA Dashboard",
-    page_icon="📊",
+    page_title="VerdantVista | EDA Dashboard",
+    page_icon="🌿",
     layout="wide",
     initial_sidebar_state="expanded"
 )
 
 # ----------------------------------
-# 2. CUSTOM DESIGN
+# COLOR THEME
 # ----------------------------------
 
+BG = "#0B211A"
+CARD = "#15372B"
+GREEN = "#1D4937"
+GOLD = "#D4AF37"
+WHITE = "#F5F5F0"
+MUTED = "#B8C8BE"
+
+# ----------------------------------
+# CUSTOM CSS
+# ----------------------------------
+
+st.markdown(f"""
+<style>
+
+.stApp {{
+    background-color: {BG};
+    color: {WHITE};
+}}
+
+header[data-testid="stHeader"] {{
+    background-color: {BG};
+}}
+
+section[data-testid="stSidebar"] {{
+    background-color: #102C22;
+    border-right: 1px solid {GOLD};
+}}
+
+h1, h2, h3 {{
+    color: {GOLD} !important;
+}}
+
+p, label, span {{
+    color: {WHITE};
+}}
+
+div[data-testid="stMetric"] {{
+    background: {CARD};
+    border: 1px solid #28513C;
+    border-radius: 14px;
+    padding: 18px;
+    transition: 0.3s ease;
+}}
+
+div[data-testid="stMetric"]:hover {{
+    border: 2px solid {GOLD};
+    box-shadow: 0 0 12px #D4AF3755;
+}}
+
+div[data-testid="stVerticalBlockBorderWrapper"] {{
+    border: 1px solid #28513C;
+    border-radius: 14px;
+    transition: 0.3s ease;
+}}
+
+div[data-testid="stVerticalBlockBorderWrapper"]:hover {{
+    border: 2px solid {GOLD};
+}}
+
+.stButton button {{
+    background-color: {GREEN};
+    color: {WHITE};
+    border: 1px solid {GOLD};
+    border-radius: 10px;
+}}
+
+.stButton button:hover {{
+    background-color: {GOLD};
+    color: #102C22;
+    border: 2px solid {GOLD};
+}}
+
+[data-testid="stSelectbox"] > div:hover,
+[data-testid="stMultiSelect"] > div:hover,
+[data-testid="stTextInput"] > div:hover {{
+    border-color: {GOLD};
+}}
+
+hr {{
+    border-color: #42624D;
+}}
+
+</style>
+""", unsafe_allow_html=True)
 st.markdown("""
 <style>
-.main {
-    background-color: #F5F7FB;
+/* Poori website */
+.stApp, [data-testid="stHeader"] {
+    background-color: #03150F !important;
 }
+[data-testid="stSidebar"] {
+    background-color: #062219 !important;
+}
+
+/* Cards: bottle green */
 [data-testid="stMetric"] {
-    background-color: #FFFFFF;
+    background: #006A4E !important;
+    border: 2px solid transparent !important;
+    border-radius: 14px;
     padding: 18px;
-    border-radius: 12px;
-    border: 1px solid #E2E8F0;
+    transition: 0.3s;
 }
-h1 {
-    color: #17365D;
+[data-testid="stMetric"]:hover {
+    border-color: #FFD700 !important;
+    box-shadow: 0 0 14px #FFD70080;
 }
-h2, h3 {
-    color: #24476B;
+
+/* Card ka heading */
+[data-testid="stMetricLabel"] * {
+    color: #FFFFFF !important;
+    font-size: 16px !important;
+    font-weight: 600 !important;
+}
+
+/* Card ki value */
+[data-testid="stMetricValue"], [data-testid="stMetricValue"] * {
+    color: #FFD700 !important;
+    font-family: 'Segoe UI', sans-serif !important;
+    font-size: 24px !important;
+    white-space: normal !important;
+    overflow: visible !important;
 }
 </style>
 """, unsafe_allow_html=True)
 
-sns.set_theme(style="whitegrid")
-
 # ----------------------------------
-# 3. LOAD DATASET
-# ----------------------------------
-
-@st.cache_data
-def load_data():
-    data = pd.read_csv("data/cleaned_retail_sales.csv")
-    data["Order_Date"] = pd.to_datetime(data["Order_Date"])
-    return data
-
-df = load_data()
-
-# ----------------------------------
-# 4. DASHBOARD HEADER
-# ----------------------------------
-
-st.title("📊 Retail Sales Analytics Dashboard")
-
-st.markdown(
-    "### Exploratory Data Analysis (EDA) Project"
-)
-
-st.caption(
-    "SAP ID: 70181075 | Interactive Business Intelligence Dashboard"
-)
-
-st.divider()
-
-# ----------------------------------
-# 5. SIDEBAR FILTERS
-# ----------------------------------
-
-st.sidebar.title("🎛️ Dashboard Filters")
-
-st.sidebar.write("Customize your data analysis.")
-
-# Category filter
-categories = st.sidebar.multiselect(
-    "Select Category",
-    options=sorted(df["Category"].unique()),
-    default=sorted(df["Category"].unique())
-)
-
-# Region filter
-regions = st.sidebar.multiselect(
-    "Select Region",
-    options=sorted(df["Region"].unique()),
-    default=sorted(df["Region"].unique())
-)
-
-# City filter
-cities = st.sidebar.multiselect(
-    "Select City",
-    options=sorted(df["City"].dropna().unique()),
-    default=sorted(df["City"].dropna().unique())
-)
-
-# Date filters
-min_date = df["Order_Date"].min().date()
-max_date = df["Order_Date"].max().date()
-
-st.sidebar.subheader("Date Range")
-
-start_date = st.sidebar.date_input(
-    "Start Date",
-    value=min_date,
-    min_value=min_date,
-    max_value=max_date
-)
-
-end_date = st.sidebar.date_input(
-    "End Date",
-    value=max_date,
-    min_value=min_date,
-    max_value=max_date
-)
-
-# ----------------------------------
-# 6. FILTER DATA
-# ----------------------------------
-
-if start_date > end_date:
-    st.error("Start date cannot be after end date.")
-    st.stop()
-
-filtered_df = df[
-    (df["Category"].isin(categories)) &
-    (df["Region"].isin(regions)) &
-    (df["City"].isin(cities)) &
-    (df["Order_Date"].dt.date >= start_date) &
-    (df["Order_Date"].dt.date <= end_date)
-].copy()
-
-if filtered_df.empty:
-    st.warning("No data found. Please change your filters.")
-    st.stop()
-
-# ----------------------------------
-# 7. KPI CARDS
-# ----------------------------------
-
-st.subheader("📈 Business Performance")
-
-col1, col2, col3, col4 = st.columns(4)
-
-total_sales = filtered_df["Sales"].sum()
-total_profit = filtered_df["Profit"].sum()
-total_orders = filtered_df["Order_ID"].nunique()
-average_sales = filtered_df["Sales"].mean()
-
-col1.metric(
-    "Total Sales",
-    f"Rs. {total_sales:,.0f}"
-)
-
-col2.metric(
-    "Total Profit",
-    f"Rs. {total_profit:,.0f}"
-)
-
-col3.metric(
-    "Total Orders",
-    f"{total_orders:,}"
-)
-
-col4.metric(
-    "Average Sales",
-    f"Rs. {average_sales:,.0f}"
-)
-
-st.divider()
-
-# ----------------------------------
-# 8. DATASET OVERVIEW
-# ----------------------------------
-
-st.subheader("📋 Dataset Overview")
-
-info1, info2, info3 = st.columns(3)
-
-info1.metric("Total Rows", f"{len(filtered_df):,}")
-info2.metric("Total Columns", f"{filtered_df.shape[1]}")
-info3.metric(
-    "Unique Products",
-    f"{filtered_df['Product'].nunique()}"
-)
-
-with st.expander("View Dataset"):
-    st.dataframe(
-        filtered_df,
-        use_container_width=True
-    )
-
-with st.expander("Descriptive Statistics"):
-    st.dataframe(
-        filtered_df.describe(),
-        use_container_width=True
-    )
-
-with st.expander("Missing Values Analysis"):
-    missing = filtered_df.isnull().sum()
-    missing_df = pd.DataFrame({
-        "Column": missing.index,
-        "Missing Values": missing.values
-    })
-    st.dataframe(missing_df, use_container_width=True)
-
-st.divider()
-
-# ----------------------------------
-# 9. PREPARE CHART DATA
-# ----------------------------------
-
-category_sales = (
-    filtered_df.groupby("Category")["Sales"]
-    .sum()
-)
-
-monthly_sales = (
-    filtered_df.assign(
-        Month=filtered_df["Order_Date"]
-        .dt.to_period("M").dt.to_timestamp()
-    )
-    .groupby("Month")["Sales"]
-    .sum()
-)
-
-# ----------------------------------
-# 10. PIE CHART
-# ----------------------------------
-
-st.subheader("1. Sales Distribution - Pie Chart")
-
-fig, ax = plt.subplots(figsize=(8, 5))
-
-category_sales.plot(
-    kind="pie",
-    autopct="%1.1f%%",
-    ax=ax
-)
-
-ax.set_ylabel("")
-ax.set_title("Sales by Category")
-
-st.pyplot(fig, use_container_width=True)
-plt.close(fig)
-
-st.divider()
-
-# ----------------------------------
-# 11. HISTOGRAM
-# ----------------------------------
-
-st.subheader("2. Sales Distribution - Histogram")
-
-fig, ax = plt.subplots(figsize=(9, 5))
-
-sns.histplot(
-    data=filtered_df,
-    x="Sales",
-    bins=30,
-    kde=True,
-    ax=ax
-)
-
-ax.set_title("Distribution of Sales")
-
-st.pyplot(fig, use_container_width=True)
-plt.close(fig)
-
-st.divider()
-
-# ----------------------------------
-# 12. LINE CHART
-# ----------------------------------
-
-st.subheader("3. Monthly Sales - Line Chart")
-
-fig, ax = plt.subplots(figsize=(10, 5))
-
-ax.plot(
-    monthly_sales.index,
-    monthly_sales.values,
-    marker="o"
-)
-
-ax.set_title("Monthly Sales Trend")
-ax.set_xlabel("Month")
-ax.set_ylabel("Sales")
-plt.xticks(rotation=45)
-
-st.pyplot(fig, use_container_width=True)
-plt.close(fig)
-
-st.divider()
-
-# ----------------------------------
-# 13. BAR CHART
-# ----------------------------------
-
-st.subheader("4. Category Sales - Bar Chart")
-
-fig, ax = plt.subplots(figsize=(9, 5))
-
-sns.barplot(
-    data=filtered_df,
-    x="Category",
-    y="Sales",
-    estimator="sum",
-    errorbar=None,
-    ax=ax
-)
-
-ax.set_title("Total Sales by Category")
-plt.xticks(rotation=30)
-
-st.pyplot(fig, use_container_width=True)
-plt.close(fig)
-
-st.divider()
-
-# ----------------------------------
-# 14. SCATTER PLOT
-# ----------------------------------
-
-st.subheader("5. Quantity vs Sales - Scatter Plot")
-
-fig, ax = plt.subplots(figsize=(9, 5))
-
-sns.scatterplot(
-    data=filtered_df,
-    x="Quantity",
-    y="Sales",
-    hue="Category",
-    ax=ax
-)
-
-ax.set_title("Relationship Between Quantity and Sales")
-
-st.pyplot(fig, use_container_width=True)
-plt.close(fig)
-
-st.divider()
-
-# ----------------------------------
-# 15. BOX PLOT
-# ----------------------------------
-
-st.subheader("6. Sales Distribution - Box Plot")
-
-fig, ax = plt.subplots(figsize=(9, 5))
-
-sns.boxplot(
-    data=filtered_df,
-    x="Category",
-    y="Sales",
-    ax=ax
-)
-
-ax.set_title("Sales by Category")
-plt.xticks(rotation=30)
-
-st.pyplot(fig, use_container_width=True)
-plt.close(fig)
-
-st.divider()
-
-# ----------------------------------
-# 16. HEATMAP
-# ----------------------------------
-
-st.subheader("7. Correlation - Heatmap")
-
-fig, ax = plt.subplots(figsize=(10, 7))
-
-correlation = filtered_df.select_dtypes(
-    include=np.number
-).corr()
-
-sns.heatmap(
-    correlation,
-    annot=True,
-    cmap="coolwarm",
-    fmt=".2f",
-    ax=ax
-)
-
-ax.set_title("Correlation Between Numerical Variables")
-
-st.pyplot(fig, use_container_width=True)
-plt.close(fig)
-
-st.divider()
-
-# ----------------------------------
-# 17. AREA CHART
-# ----------------------------------
-
-st.subheader("8. Monthly Sales - Area Chart")
-
-fig, ax = plt.subplots(figsize=(10, 5))
-
-ax.fill_between(
-    monthly_sales.index,
-    monthly_sales.values,
-    alpha=0.4
-)
-
-ax.plot(
-    monthly_sales.index,
-    monthly_sales.values
-)
-
-ax.set_title("Monthly Sales Area Chart")
-ax.set_xlabel("Month")
-ax.set_ylabel("Sales")
-plt.xticks(rotation=45)
-
-st.pyplot(fig, use_container_width=True)
-plt.close(fig)
-
-st.divider()
-
-# ----------------------------------
-# 18. COUNT PLOT
-# ----------------------------------
-
-st.subheader("9. Order Count - Count Plot")
-
-fig, ax = plt.subplots(figsize=(9, 5))
-
-sns.countplot(
-    data=filtered_df,
-    x="Category",
-    ax=ax
-)
-
-ax.set_title("Number of Orders by Category")
-plt.xticks(rotation=30)
-
-st.pyplot(fig, use_container_width=True)
-plt.close(fig)
-
-st.divider()
-
-# ----------------------------------
-# 19. VIOLIN PLOT
-# ----------------------------------
-
-st.subheader("10. Sales Distribution - Violin Plot")
-
-fig, ax = plt.subplots(figsize=(9, 5))
-
-sns.violinplot(
-    data=filtered_df,
-    x="Category",
-    y="Sales",
-    ax=ax
-)
-
-ax.set_title("Sales Distribution by Category")
-plt.xticks(rotation=30)
-
-st.pyplot(fig, use_container_width=True)
-plt.close(fig)
-
-st.divider()
-
-# ----------------------------------
-# 20. FOOTER
+# HEADER
 # ----------------------------------
 
 st.markdown("""
-<div style="text-align:center; padding:20px;">
+<h1 style="text-align:center; color:#D4AF37;">
+    🌿 VerdantVista
+</h1>
 
-<h4>Retail Sales Analytics Dashboard</h4>
+<p style="text-align:center; color:#B8C8BE;">
+    Explore • Analyze • Discover
+</p>
+""", unsafe_allow_html=True)
 
-<p>Exploratory Data Analysis Project</p>
+st.divider()
 
-<p>SAP ID: 70181075</p>
+# ----------------------------------
+# DATASET UPLOAD
+# ----------------------------------
 
-<p>Developed using Python, Pandas, NumPy,
-Matplotlib, Seaborn and Streamlit</p>
+st.sidebar.title("Dashboard Controls")
 
-</div>
+uploaded_file = st.sidebar.file_uploader(
+    "Upload your CSV Dataset",
+    type=["csv"]
+)
+
+if uploaded_file is not None:
+    df = pd.read_csv(uploaded_file)
+else:
+    st.info("Please upload your CSV dataset to explore the dashboard.")
+    st.stop()
+
+# ----------------------------------
+# DATA OVERVIEW
+# ----------------------------------
+
+st.header("📊 Dataset Overview")
+
+col1, col2, col3, col4 = st.columns(4)
+
+with col1:
+    st.metric("Total Rows", f"{df.shape[0]:,}")
+
+with col2:
+    st.metric("Total Columns", df.shape[1])
+
+with col3:
+    st.metric("Missing Values", int(df.isnull().sum().sum()))
+
+with col4:
+    st.metric("Duplicate Rows", int(df.duplicated().sum()))
+
+st.divider()
+
+# ----------------------------------
+# DATA PREVIEW
+# ----------------------------------
+
+st.header("Dataset Preview")
+
+st.dataframe(
+    df,
+    use_container_width=True,
+    hide_index=True
+)
+
+# ----------------------------------
+# DATA SUMMARY
+# ----------------------------------
+
+st.header("Statistical Summary")
+
+st.dataframe(
+    df.describe(include="all").fillna("N/A"),
+    use_container_width=True
+)
+
+# ----------------------------------
+# COLUMN SELECTION
+# ----------------------------------
+
+st.sidebar.header("Chart Settings")
+
+numeric_columns = df.select_dtypes(
+    include="number"
+).columns.tolist()
+
+all_columns = df.columns.tolist()
+
+if numeric_columns:
+    selected_column = st.sidebar.selectbox(
+        "Select Numeric Column",
+        numeric_columns
+    )
+
+    # ----------------------------------
+    # HISTOGRAM
+    # ----------------------------------
+
+    st.header("Data Distribution")
+
+    fig = px.histogram(
+        df,
+        x=selected_column,
+        title=f"Distribution of {selected_column}",
+        color_discrete_sequence=[GOLD]
+    )
+
+    fig.update_layout(
+        paper_bgcolor=CARD,
+        plot_bgcolor=CARD,
+        font_color=WHITE
+    )
+
+    st.plotly_chart(fig, use_container_width=True)
+
+    # ----------------------------------
+    # BOX PLOT
+    # ----------------------------------
+
+    st.header("Box Plot")
+
+    fig2 = px.box(
+        df,
+        y=selected_column,
+        title=f"Box Plot - {selected_column}",
+        color_discrete_sequence=[GOLD]
+    )
+
+    fig2.update_layout(
+        paper_bgcolor=CARD,
+        plot_bgcolor=CARD,
+        font_color=WHITE
+    )
+
+    st.plotly_chart(fig2, use_container_width=True)
+
+    # ----------------------------------
+    # CORRELATION HEATMAP
+    # ----------------------------------
+
+    if len(numeric_columns) > 1:
+
+        st.header("Correlation Heatmap")
+
+        corr = df[numeric_columns].corr()
+
+        fig3 = px.imshow(
+            corr,
+            text_auto=True,
+            color_continuous_scale=[
+                "#0B211A",
+                "#1D4937",
+                "#D4AF37"
+            ],
+            title="Feature Correlation"
+        )
+
+        fig3.update_layout(
+            paper_bgcolor=CARD,
+            font_color=WHITE
+        )
+
+        st.plotly_chart(fig3, use_container_width=True)
+
+else:
+    st.warning("No numeric columns found in the uploaded dataset.")
+
+# ----------------------------------
+# CATEGORICAL ANALYSIS
+# ----------------------------------
+
+categorical_columns = df.select_dtypes(
+    include=["object", "category"]
+).columns.tolist()
+
+if categorical_columns:
+
+    st.header("Categorical Analysis")
+
+    category = st.selectbox(
+        "Select Category",
+        categorical_columns
+    )
+
+    counts = df[category].value_counts().head(15)
+
+    fig4 = px.bar(
+        x=counts.index.astype(str),
+        y=counts.values,
+        title=f"Top Categories - {category}",
+        color_discrete_sequence=[GOLD]
+    )
+
+    fig4.update_layout(
+        paper_bgcolor=CARD,
+        plot_bgcolor=CARD,
+        font_color=WHITE,
+        xaxis_title=category,
+        yaxis_title="Count"
+    )
+
+    st.plotly_chart(fig4, use_container_width=True)
+
+# ----------------------------------
+# FOOTER
+# ----------------------------------
+
+st.divider()
+
+st.markdown("""
+<p style="text-align:center; color:#D4AF37;">
+    VerdantVista | EDA & Data Analytics Dashboard
+</p>
+<p style="text-align:center; color:#B8C8BE;">
+    Designed with Python and Streamlit
+</p>
 """, unsafe_allow_html=True)
